@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrackerCripto | Conversor de Criptomonedas a USDT en Tiempo Real</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Lexend & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lexend:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Lexend', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            950: '#07090E',
+                            900: '#0D111A',
+                            800: '#151B28',
+                            700: '#1F283B',
+                        },
+                        brand: {
+                            400: '#34D399',
+                            500: '#10B981',
+                            600: '#059669',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Personalización sutil de barra de desplazamiento y números tabulares */
+        html, body {
+            overflow-x: hidden;
+            max-width: 100%;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Ocultar flechas en inputs numéricos */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+        .live-dot::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background-color: currentColor;
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-dark-950 dark:text-slate-100 transition-colors duration-200 selection:bg-brand-500/30 selection:text-brand-600 dark:selection:text-brand-400">
+
+    <!-- Barra Superior (Header) -->
+    <header class="sticky top-0 z-30 border-b border-slate-200/90 dark:border-slate-800/80 bg-white/90 dark:bg-dark-950/85 backdrop-blur-md transition-colors">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:h-16 flex flex-wrap items-center justify-between gap-2">
+            <!-- Logo TrackerCripto -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-brand-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-brand-500/20 shrink-0">
+                    <i data-lucide="activity" class="w-5 h-5 sm:w-6 sm:h-6 text-white dark:text-dark-950 stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <span class="font-display font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 dark:text-white">Tracker<span class="text-brand-600 dark:text-brand-400">Cripto</span></span>
+                    <span class="hidden md:inline-block ml-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60">USDT & VES</span>
+                </div>
+            </div>
+
+            <!-- Controles: Badge BCV, Estado de Conexión, Tema y Actualizar -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
+                <!-- Badge Tasa Oficial BCV (Editable al hacer clic) -->
+                <button onclick="openBcvModal()" title="Haz clic para ajustar manualmente la tasa BCV" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-semibold text-amber-700 dark:text-amber-300 transition cursor-pointer">
+                    <span class="font-bold">BCV:</span>
+                    <span id="headerBcvRate" class="tabular-nums">-- Bs</span>
+                    <i data-lucide="pencil" class="w-3 h-3 opacity-75"></i>
+                </button>
+
+                <!-- Estado de Conexión -->
+                <div id="statusBadge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-dark-800 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <span id="statusDot" class="relative w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 text-emerald-500 dark:text-emerald-400 live-dot"></span>
+                    <span id="statusText" class="hidden xs:inline sm:inline">En vivo</span>
+                </div>
+
+                <!-- Interruptor Modo Claro / Oscuro -->
+                <button id="themeToggleBtn" onclick="toggleTheme()" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar tema" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-700 border border-slate-200 dark:border-slate-700/70 text-slate-700 dark:text-slate-200 transition-all cursor-pointer">
+                    <i id="themeIconSun" data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                    <i id="themeIconMoon" data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-700"></i>
+                </button>
+
+                <!-- Botón Actualizar -->
+                <button id="refreshBtn" onclick="manualRefresh()" title="Actualizar precios y tasa BCV ahora" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-700 active:scale-95 border border-slate-200 dark:border-slate-700/70 text-xs font-medium text-slate-700 dark:text-slate-200 transition-all cursor-pointer">
+                    <i id="refreshIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5 text-brand-600 dark:text-brand-400"></i>
+                    <span class="hidden sm:inline">Actualizar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-10 space-y-8 sm:space-y-10">
+
+        <!-- Sección 1: Conversor Principal -->
+        <section class="max-w-2xl mx-auto">
+            <div class="text-center mb-5 sm:mb-6">
+                <h1 class="font-display font-extrabold text-2xl sm:text-4xl text-slate-900 dark:text-white tracking-tight">
+                    Conversor a <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 to-teal-500 dark:from-brand-400 dark:to-teal-300">USDT y Bolívares</span>
+                </h1>
+                <p class="text-slate-600 dark:text-slate-400 text-xs sm:text-base mt-1.5 sm:mt-2">
+                    Calcula al instante el valor de tus criptomonedas en dólares USDT y en Bolívares (tasa oficial BCV).
+                </p>
+            </div>
+
+            <!-- Tarjeta del Conversor -->
+            <div class="bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-800/90 rounded-3xl p-4 sm:p-7 shadow-xl shadow-slate-200/60 dark:shadow-black/50 relative overflow-hidden transition-colors">
+                <!-- Brillo ambiental decorativo -->
+                <div class="absolute -top-24 -right-24 w-48 h-48 bg-brand-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                <!-- Caja Superior e Inferior -->
+                <div class="space-y-2.5 sm:space-y-3">
+                    <!-- Campo Origen -->
+                    <div class="bg-slate-50 dark:bg-dark-800/90 border border-slate-200 dark:border-slate-700/70 focus-within:border-brand-500 dark:focus-within:border-brand-500/70 rounded-2xl p-3.5 sm:p-4 transition-colors">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 mb-2">
+                            <span id="fromLabel" class="font-medium">Tienes (Criptomoneda)</span>
+                            <div class="flex items-center gap-1 sm:gap-1.5">
+                                <span class="hidden xs:inline">Rápido:</span>
+                                <button onclick="setQuickAmount(1)" class="px-2 py-0.5 rounded bg-slate-200/80 hover:bg-slate-300 dark:bg-dark-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer">1</button>
+                                <button onclick="setQuickAmount(10)" class="px-2 py-0.5 rounded bg-slate-200/80 hover:bg-slate-300 dark:bg-dark-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer">10</button>
+                                <button onclick="setQuickAmount(100)" class="px-2 py-0.5 rounded bg-slate-200/80 hover:bg-slate-300 dark:bg-dark-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer">100</button>
+                                <button onclick="setQuickAmount(1000)" class="px-2 py-0.5 rounded bg-slate-200/80 hover:bg-slate-300 dark:bg-dark-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 font-medium transition cursor-pointer">1K</button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 sm:gap-3">
+                            <input 
+                                type="number" 
+                                id="fromInput" 
+                                value="1" 
+                                min="0" 
+                                step="any" 
+                                placeholder="0.00"
+                                class="w-full min-w-0 bg-transparent font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white focus:outline-none tabular-nums"
+                            >
+
+                            <!-- Selector de Moneda (Cuando Origen = Cripto) -->
+                            <div id="fromCryptoSelectorWrapper" class="shrink-0">
+                                <button onclick="toggleCoinModal()" class="flex items-center gap-2 bg-white hover:bg-slate-100 dark:bg-dark-700 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-600/70 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-sm transition cursor-pointer">
+                                    <span id="selectedCoinBadge" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white bg-amber-500">₿</span>
+                                    <span id="selectedCoinSymbol" class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">BTC</span>
+                                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                                </button>
+                            </div>
+
+                            <!-- Etiqueta fija USDT (Cuando Origen = USDT) -->
+                            <div id="fromUsdtBadgeWrapper" class="hidden shrink-0">
+                                <div class="flex items-center gap-2 bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5">
+                                    <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white bg-emerald-500">₮</span>
+                                    <span class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">USDT</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botón Central para Invertir Conversión (Cripto <-> USDT) -->
+                    <div class="relative flex items-center justify-center -my-1 z-10">
+                        <button onclick="swapDirection()" title="Invertir conversión (Cripto ↔ USDT)" class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white hover:bg-slate-100 dark:bg-dark-900 dark:hover:bg-dark-700 border-2 border-slate-200 dark:border-slate-700/90 text-brand-600 dark:text-brand-400 flex items-center justify-center shadow-md transition-transform active:scale-90 hover:rotate-180 duration-300 cursor-pointer">
+                            <i data-lucide="arrow-up-down" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Campo Destino -->
+                    <div class="bg-slate-50 dark:bg-dark-800/90 border border-slate-200 dark:border-slate-700/70 focus-within:border-brand-500 dark:focus-within:border-brand-500/70 rounded-2xl p-3.5 sm:p-4 transition-colors">
+                        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
+                            <span id="toLabel" class="font-medium">Recibes (Tether USDT)</span>
+                            <button onclick="copyResult('USDT')" id="copyBtn" class="flex items-center gap-1 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition cursor-pointer">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span id="copyText">Copiar valor</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 sm:gap-3">
+                            <input 
+                                type="number" 
+                                id="toInput" 
+                                min="0" 
+                                step="any" 
+                                placeholder="0.00"
+                                class="w-full min-w-0 bg-transparent font-display font-bold text-2xl sm:text-3xl text-brand-600 dark:text-brand-400 focus:outline-none tabular-nums"
+                            >
+
+                            <!-- Etiqueta fija USDT (Cuando Destino = USDT) -->
+                            <div id="toUsdtBadgeWrapper" class="shrink-0">
+                                <div class="flex items-center gap-2 bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5">
+                                    <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white bg-emerald-500">₮</span>
+                                    <span class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">USDT</span>
+                                </div>
+                            </div>
+
+                            <!-- Selector de Moneda (Cuando Destino = Cripto) -->
+                            <div id="toCryptoSelectorWrapper" class="hidden shrink-0">
+                                <button onclick="toggleCoinModal()" class="flex items-center gap-2 bg-white hover:bg-slate-100 dark:bg-dark-700 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-600/70 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-sm transition cursor-pointer">
+                                    <span id="selectedCoinBadge2" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white bg-amber-500">₿</span>
+                                    <span id="selectedCoinSymbol2" class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">BTC</span>
+                                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tarjeta de Equivalencia en Bolívares (VES - Tasa Oficial BCV) -->
+                    <div class="bg-amber-500/10 dark:bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div>
+                            <div class="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                                <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
+                                <span>Equivalente en Bolívares (BCV)</span>
+                            </div>
+                            <div id="vesResultDisplay" class="font-display font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white mt-0.5 tabular-nums">
+                                Bs. 0,00
+                            </div>
+                            <div id="vesUnitInfo" class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 tabular-nums">
+                                Tasa BCV: -- Bs/USD
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 self-start sm:self-center">
+                            <button onclick="copyResult('VES')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 hover:bg-white dark:bg-dark-800 dark:hover:bg-dark-700 border border-amber-500/30 text-xs font-medium text-amber-900 dark:text-amber-200 transition cursor-pointer">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span id="copyVesText">Copiar Bs.</span>
+                            </button>
+                            <button onclick="openBcvModal()" title="Editar tasa BCV" class="p-1.5 rounded-xl bg-white/80 hover:bg-white dark:bg-dark-800 dark:hover:bg-dark-700 border border-amber-500/30 text-amber-800 dark:text-amber-300 transition cursor-pointer">
+                                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra de Información de Tasa Unitaria -->
+                <div class="mt-5 pt-4 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+                    <div class="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                        <span class="text-slate-500">Precio unitario:</span>
+                        <span id="unitRateDisplay" class="font-display font-semibold text-slate-900 dark:text-white tabular-nums">1 BTC = -- USDT</span>
+                    </div>
+                    <div class="text-slate-500 text-xs flex items-center gap-1.5">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                        <span id="lastUpdatedText">Actualizando...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección 2: Cotizaciones Populares en Tiempo Real -->
+        <section>
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-5">
+                <div>
+                    <h2 class="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">Criptomonedas Populares</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-xs sm:text-sm mt-0.5">Haz clic en cualquier moneda para cargarla directamente en el conversor.</p>
+                </div>
+
+                <!-- Filtro rápido de búsqueda -->
+                <div class="relative w-full sm:w-64">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input 
+                        type="text" 
+                        id="marketSearch" 
+                        oninput="renderMarketGrid()" 
+                        placeholder="Buscar BTC, SOL, TRX, DOGE..." 
+                        class="w-full bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-800 focus:border-brand-500 dark:focus:border-brand-500/70 rounded-xl pl-9 pr-4 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none transition"
+                    >
+                </div>
+            </div>
+
+            <!-- Grid de Tarjetas de Criptomonedas -->
+            <div id="marketGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-3.5">
+                <!-- Se genera dinámicamente por JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Modular Listo para Crecer -->
+    <footer class="border-t border-slate-200/80 dark:border-slate-800/70 bg-white dark:bg-dark-950 py-6 mt-12 transition-colors">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 text-center sm:text-left">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span class="font-display font-bold text-slate-700 dark:text-slate-300">TrackerCripto</span>
+                <span>•</span>
+                <span>Precios vía Binance API y Tasa Oficial vía DolarApi BCV</span>
+            </div>
+            <div id="dataSourceNote" class="text-slate-500">
+                Actualización automática cada 10 segundos
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal Selector de Criptomoneda -->
+    <div id="coinModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-700/80 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white">Seleccionar Criptomoneda</h3>
+                <button onclick="toggleCoinModal()" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-4">
+                <div class="relative mb-3">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input 
+                        type="text" 
+                        id="modalSearchInput" 
+                        oninput="renderModalList()" 
+                        placeholder="Escribe nombre o símbolo (ej. ALGO, TRX)..." 
+                        class="w-full bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none"
+                    >
+                </div>
+                <div id="modalCoinList" class="max-h-72 overflow-y-auto space-y-1 pr-1">
+                    <!-- Lista dinámica -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Edición Manual de Tasa BCV -->
+    <div id="bcvModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm">
+        <div class="bg-white dark:bg-dark-900 border border-slate-200 dark:border-slate-700/80 rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl">
+            <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white">Tasa BCV (Bs. / USD)</h3>
+                <button onclick="closeBcvModal()" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 space-y-4">
+                <p class="text-xs text-slate-600 dark:text-slate-400">
+                    La tasa se obtiene automáticamente desde DolarApi BCV. Si deseas probar otro monto o ajustar manualmente, ingrésalo aquí:
+                </p>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Valor del Dólar BCV en Bolívares</label>
+                    <input 
+                        type="number" 
+                        id="manualBcvInput" 
+                        step="any" 
+                        min="0"
+                        placeholder="Ej. 52.45"
+                        class="w-full bg-slate-50 dark:bg-dark-800 border border-slate-300 dark:border-slate-700 focus:border-brand-500 rounded-xl px-4 py-2.5 font-display font-bold text-lg text-slate-900 dark:text-white focus:outline-none tabular-nums"
+                    >
+                </div>
+                <div class="flex items-center gap-2 pt-1">
+                    <button onclick="resetBcvAuto()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-dark-800 dark:hover:bg-dark-700 text-xs font-semibold text-slate-700 dark:text-slate-300 transition cursor-pointer">
+                        Usar BCV Auto
+                    </button>
+                    <button onclick="saveManualBcv()" class="flex-1 py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-semibold text-white shadow-md shadow-brand-500/20 transition cursor-pointer">
+                        Aplicar Tasa
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lógica de la Aplicación -->
+    <script>
+        /**
+         * Configuración y catálogo de monedas soportadas.
+         */
+        const COINS = [
+            { symbol: 'BTC',  name: 'Bitcoin',   pair: 'BTCUSDT',  icon: '₿', color: '#F7931A', fallbackPrice: 94250.00, fallbackChange: 2.15 },
+            { symbol: 'ETH',  name: 'Ethereum',  pair: 'ETHUSDT',  icon: 'Ξ', color: '#627EEA', fallbackPrice: 3320.50,  fallbackChange: 1.48 },
+            { symbol: 'SOL',  name: 'Solana',    pair: 'SOLUSDT',  icon: '◎', color: '#14F195', fallbackPrice: 215.40,   fallbackChange: 4.62 },
+            { symbol: 'DOGE', name: 'Dogecoin',  pair: 'DOGEUSDT', icon: 'Ð', color: '#C2A633', fallbackPrice: 0.3850,   fallbackChange: -1.24 },
+            { symbol: 'TRX',  name: 'TRON',      pair: 'TRXUSDT',  icon: '◈', color: '#FF0013', fallbackPrice: 0.2485,   fallbackChange: 3.10 },
+            { symbol: 'ALGO', name: 'Algorand',  pair: 'ALGOUSDT', icon: 'Ⱥ', color: '#00B4D8', fallbackPrice: 0.3620,   fallbackChange: 5.40 },
+            { symbol: 'BNB',  name: 'BNB',       pair: 'BNBUSDT',  icon: '❖', color: '#F3BA2F', fallbackPrice: 685.00,   fallbackChange: 0.85 },
+            { symbol: 'XRP',  name: 'Ripple',    pair: 'XRPUSDT',  icon: '✕', color: '#38BDF8', fallbackPrice: 2.3400,   fallbackChange: 6.12 },
+            { symbol: 'ADA',  name: 'Cardano',   pair: 'ADAUSDT',  icon: '₳', color: '#3B82F6', fallbackPrice: 0.9850,   fallbackChange: -0.75 },
+            { symbol: 'LTC',  name: 'Litecoin',  pair: 'LTCUSDT',  icon: 'Ł', color: '#94A3B8', fallbackPrice: 112.80,   fallbackChange: 1.90 },
+            { symbol: 'POL',  name: 'Polygon',   pair: 'POLUSDT',  icon: '⬡', color: '#8247E5', fallbackPrice: 0.5120,   fallbackChange: -2.10 },
+            { symbol: 'TON',  name: 'Toncoin',   pair: 'TONUSDT',  icon: '💎', color: '#0098EA', fallbackPrice: 5.8400,   fallbackChange: 1.35 }
+        ];
+
+        // Estado global de TrackerCripto
+        const state = {
+            selectedSymbol: 'BTC',
+            direction: 'CRYPTO_TO_USDT', // 'CRYPTO_TO_USDT' o 'USDT_TO_CRYPTO'
+            prices: {},                  // Mapa { BTC: { price: number, change24h: number } }
+            bcvRate: 52.00,              // Tasa oficial BCV en Bs/USD
+            isBcvManual: false,          // Indica si el usuario fijó una tasa manual
+            lastVesNumeric: 0,           // Último resultado calculado en VES
+            isLive: true,
+            lastEdited: 'FROM'           // 'FROM' o 'TO'
+        };
+
+        // Inicializar precios base con fallback
+        COINS.forEach(c => {
+            state.prices[c.symbol] = {
+                price: c.fallbackPrice,
+                change24h: c.fallbackChange
+            };
+        });
+
+        /**
+         * Gestión de Tema Claro / Oscuro con persistencia en localStorage
+         */
+        function initTheme() {
+            const savedTheme = localStorage.getItem('trackercripto_theme');
+            const htmlEl = document.documentElement;
+            if (savedTheme === 'light') {
+                htmlEl.classList.remove('dark');
+            } else {
+                htmlEl.classList.add('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const htmlEl = document.documentElement;
+            const isDark = htmlEl.classList.toggle('dark');
+            localStorage.setItem('trackercripto_theme', isDark ? 'dark' : 'light');
+        }
+
+        // Ejecutar inicialización de tema lo antes posible
+        initTheme();
+
+        /**
+         * Formatea precios dinámicamente según su magnitud
+         */
+        function formatPrice(val) {
+            if (!val || isNaN(val)) return '0.00';
+            if (val >= 1000) return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (val >= 1)    return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+            if (val >= 0.01) return val.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 5 });
+            return val.toLocaleString('en-US', { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+        }
+
+        /**
+         * Formatea montos en Bolívares (VES) con estándar venezolano
+         */
+        function formatBolivares(val) {
+            if (!val || isNaN(val)) return '0,00';
+            return val.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        /**
+         * Formatea valores limpios para inputs numéricos
+         */
+        function formatInputNumber(val) {
+            if (!val || isNaN(val)) return '';
+            if (val >= 100) return Number(val.toFixed(2));
+            if (val >= 1)   return Number(val.toFixed(4));
+            return Number(val.toFixed(6));
+        }
+
+        /**
+         * Consulta la tasa oficial del BCV desde DolarApi
+         */
+        async function fetchBcvRate() {
+            if (state.isBcvManual) return;
+
+            try {
+                const res = await fetch('https://ve.dolarapi.com/v1/dolares/oficial');
+                if (!res.ok) throw new Error('Error al consultar BCV');
+                const data = await res.json();
+                const promedio = parseFloat(data.promedio);
+                if (!isNaN(promedio) && promedio > 0) {
+                    state.bcvRate = promedio;
+                    localStorage.setItem('trackercripto_last_bcv', promedio.toString());
+                }
+            } catch (err) {
+                const cachedBcv = parseFloat(localStorage.getItem('trackercripto_last_bcv'));
+                if (!isNaN(cachedBcv) && cachedBcv > 0) {
+                    state.bcvRate = cachedBcv;
+                }
+            } finally {
+                updateBcvBadges();
+                recalculate();
+            }
+        }
+
+        function updateBcvBadges() {
+            const formatted = formatBolivares(state.bcvRate);
+            const suffix = state.isBcvManual ? ' (Manual)' : '';
+            document.getElementById('headerBcvRate').textContent = `${formatted} Bs${suffix}`;
+            document.getElementById('vesUnitInfo').textContent = `Tasa BCV${suffix}: 1 USD = ${formatted} Bs.`;
+        }
+
+        /**
+         * Consulta precios en tiempo real desde la API pública de Binance (24hr ticker)
+         */
+        async function fetchPrices() {
+            const refreshIcon = document.getElementById('refreshIcon');
+            refreshIcon.classList.add('animate-spin');
+
+            try {
+                const symbolsParam = JSON.stringify(COINS.map(c => c.pair));
+                const url = `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(symbolsParam)}`;
+                
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Error HTTP Binance');
+                
+                const data = await response.json();
+                
+                data.forEach(item => {
+                    const coin = COINS.find(c => c.pair === item.symbol);
+                    if (coin) {
+                        state.prices[coin.symbol] = {
+                            price: parseFloat(item.lastPrice),
+                            change24h: parseFloat(item.priceChangePercent)
+                        };
+                    }
+                });
+
+                setConnectionStatus(true);
+            } catch (error) {
+                COINS.forEach(coin => {
+                    const current = state.prices[coin.symbol].price;
+                    const jitter = 1 + ((Math.random() - 0.5) * 0.0015);
+                    state.prices[coin.symbol].price = current * jitter;
+                });
+                setConnectionStatus(false);
+            } finally {
+                updateTimestamp();
+                recalculate();
+                renderMarketGrid();
+                setTimeout(() => refreshIcon.classList.remove('animate-spin'), 400);
+            }
+        }
+
+        /**
+         * Actualiza el indicador visual de estado de conexión
+         */
+        function setConnectionStatus(live) {
+            state.isLive = live;
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+            const note = document.getElementById('dataSourceNote');
+
+            if (live) {
+                dot.className = 'relative w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 text-emerald-500 dark:text-emerald-400 live-dot';
+                text.textContent = 'En vivo';
+                text.className = 'hidden xs:inline sm:inline text-emerald-600 dark:text-emerald-400';
+                note.textContent = 'Conectado a Binance & DolarApi BCV • Actualización cada 10s';
+            } else {
+                dot.className = 'relative w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400 text-amber-500 dark:text-amber-400';
+                text.textContent = 'Respaldo';
+                text.className = 'hidden xs:inline sm:inline text-amber-600 dark:text-amber-400';
+                note.textContent = 'Cotización estimada local (sin conexión directa a API)';
+            }
+        }
+
+        function updateTimestamp() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('lastUpdatedText').textContent = `Actualizado: ${timeStr}`;
+        }
+
+        /**
+         * Recalcula los valores entre el campo superior, inferior y su equivalente en Bolívares (VES)
+         */
+        function recalculate() {
+            const coin = COINS.find(c => c.symbol === state.selectedSymbol);
+            const rate = state.prices[coin.symbol]?.price || coin.fallbackPrice;
+
+            const fromInput = document.getElementById('fromInput');
+            const toInput = document.getElementById('toInput');
+
+            // Actualizar etiqueta de tasa unitaria
+            document.getElementById('unitRateDisplay').textContent = `1 ${coin.symbol} = ${formatPrice(rate)} USDT`;
+
+            let usdtTotal = 0;
+
+            if (state.lastEdited === 'FROM') {
+                const fromVal = parseFloat(fromInput.value);
+                if (isNaN(fromVal) || fromVal < 0) {
+                    toInput.value = '';
+                    updateVesDisplay(0);
+                    return;
+                }
+                if (state.direction === 'CRYPTO_TO_USDT') {
+                    const result = fromVal * rate;
+                    toInput.value = formatInputNumber(result);
+                    usdtTotal = result;
+                } else {
+                    const result = fromVal / rate;
+                    toInput.value = formatInputNumber(result);
+                    usdtTotal = fromVal;
+                }
+            } else {
+                const toVal = parseFloat(toInput.value);
+                if (isNaN(toVal) || toVal < 0) {
+                    fromInput.value = '';
+                    updateVesDisplay(0);
+                    return;
+                }
+                if (state.direction === 'CRYPTO_TO_USDT') {
+                    const result = toVal / rate;
+                    fromInput.value = formatInputNumber(result);
+                    usdtTotal = toVal;
+                } else {
+                    const result = toVal * rate;
+                    fromInput.value = formatInputNumber(result);
+                    usdtTotal = result;
+                }
+            }
+
+            updateVesDisplay(usdtTotal);
+        }
+
+        /**
+         * Actualiza la tarjeta de resultado en Bolívares (VES)
+         */
+        function updateVesDisplay(usdtAmount) {
+            const vesTotal = usdtAmount * state.bcvRate;
+            state.lastVesNumeric = vesTotal;
+            document.getElementById('vesResultDisplay').textContent = `Bs. ${formatBolivares(vesTotal)}`;
+        }
+
+        /**
+         * Cambia la criptomoneda activa en el conversor
+         */
+        function selectCoin(symbol) {
+            state.selectedSymbol = symbol;
+            const coin = COINS.find(c => c.symbol === symbol);
+
+            [1, 2].forEach(idx => {
+                const suffix = idx === 1 ? '' : '2';
+                const badge = document.getElementById(`selectedCoinBadge${suffix}`);
+                const symEl = document.getElementById(`selectedCoinSymbol${suffix}`);
+                badge.textContent = coin.icon;
+                badge.style.backgroundColor = coin.color;
+                symEl.textContent = coin.symbol;
+            });
+
+            state.lastEdited = 'FROM';
+            recalculate();
+            renderMarketGrid();
+        }
+
+        /**
+         * Invierte la dirección: Cripto -> USDT o USDT -> Cripto
+         */
+        function swapDirection() {
+            state.direction = state.direction === 'CRYPTO_TO_USDT' ? 'USDT_TO_CRYPTO' : 'CRYPTO_TO_USDT';
+            
+            const fromLabel = document.getElementById('fromLabel');
+            const toLabel = document.getElementById('toLabel');
+            const fromCrypto = document.getElementById('fromCryptoSelectorWrapper');
+            const fromUsdt = document.getElementById('fromUsdtBadgeWrapper');
+            const toUsdt = document.getElementById('toUsdtBadgeWrapper');
+            const toCrypto = document.getElementById('toCryptoSelectorWrapper');
+
+            if (state.direction === 'CRYPTO_TO_USDT') {
+                fromLabel.textContent = 'Tienes (Criptomoneda)';
+                toLabel.textContent = 'Recibes (Tether USDT)';
+                fromCrypto.classList.remove('hidden');
+                fromUsdt.classList.add('hidden');
+                toUsdt.classList.remove('hidden');
+                toCrypto.classList.add('hidden');
+            } else {
+                fromLabel.textContent = 'Tienes (Tether USDT)';
+                toLabel.textContent = 'Recibes (Criptomoneda)';
+                fromCrypto.classList.add('hidden');
+                fromUsdt.classList.remove('hidden');
+                toUsdt.classList.add('hidden');
+                toCrypto.classList.remove('hidden');
+            }
+
+            state.lastEdited = 'FROM';
+            recalculate();
+        }
+
+        function setQuickAmount(amount) {
+            const fromInput = document.getElementById('fromInput');
+            fromInput.value = amount;
+            state.lastEdited = 'FROM';
+            recalculate();
+        }
+
+        function manualRefresh() {
+            fetchPrices();
+            fetchBcvRate();
+        }
+
+        /**
+         * Copia el resultado convertido (USDT/Cripto o Bolívares) al portapapeles
+         */
+        function copyResult(type = 'USDT') {
+            let valueToCopy = '';
+            let labelId = 'copyText';
+            let defaultText = 'Copiar valor';
+
+            if (type === 'VES') {
+                valueToCopy = state.lastVesNumeric.toFixed(2);
+                labelId = 'copyVesText';
+                defaultText = 'Copiar Bs.';
+            } else {
+                const toInput = document.getElementById('toInput');
+                if (!toInput.value) return;
+                valueToCopy = toInput.value;
+            }
+
+            const temp = document.createElement('textarea');
+            temp.value = valueToCopy;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+
+            const copyText = document.getElementById(labelId);
+            copyText.textContent = '¡Copiado!';
+            copyText.classList.add('text-brand-600', 'dark:text-brand-400');
+            setTimeout(() => {
+                copyText.textContent = defaultText;
+                copyText.classList.remove('text-brand-600', 'dark:text-brand-400');
+            }, 1800);
+        }
+
+        /**
+         * Modal para editar manualmente la tasa BCV
+         */
+        function openBcvModal() {
+            const modal = document.getElementById('bcvModal');
+            const input = document.getElementById('manualBcvInput');
+            input.value = state.bcvRate.toFixed(2);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function closeBcvModal() {
+            const modal = document.getElementById('bcvModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveManualBcv() {
+            const val = parseFloat(document.getElementById('manualBcvInput').value);
+            if (!isNaN(val) && val > 0) {
+                state.bcvRate = val;
+                state.isBcvManual = true;
+                updateBcvBadges();
+                recalculate();
+                renderMarketGrid();
+                closeBcvModal();
+            }
+        }
+
+        function resetBcvAuto() {
+            state.isBcvManual = false;
+            closeBcvModal();
+            fetchBcvRate();
+        }
+
+        /**
+         * Renderiza la cuadrícula inferior de monedas populares con precio en USDT y Bs.
+         */
+        function renderMarketGrid() {
+            const grid = document.getElementById('marketGrid');
+            const query = document.getElementById('marketSearch').value.trim().toLowerCase();
+
+            const filtered = COINS.filter(c => 
+                c.symbol.toLowerCase().includes(query) || 
+                c.name.toLowerCase().includes(query)
+            );
+
+            grid.innerHTML = filtered.map(coin => {
+                const data = state.prices[coin.symbol] || { price: coin.fallbackPrice, change24h: coin.fallbackChange };
+                const isSelected = coin.symbol === state.selectedSymbol;
+                const isPositive = data.change24h >= 0;
+                const vesUnitPrice = data.price * state.bcvRate;
+
+                return `
+                    <div 
+                        onclick="selectCoin('${coin.symbol}'); window.scrollTo({ top: 0, behavior: 'smooth' });"
+                        class="group cursor-pointer rounded-2xl p-4 border transition-all duration-200 ${
+                            isSelected 
+                            ? 'bg-emerald-50/70 dark:bg-dark-800 border-brand-500 dark:border-brand-500/80 shadow-lg shadow-brand-500/10' 
+                            : 'bg-white dark:bg-dark-900/90 hover:bg-slate-50 dark:hover:bg-dark-800/80 border-slate-200 dark:border-slate-800/90 hover:border-slate-300 dark:hover:border-slate-700'
+                        }"
+                    >
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold text-white shadow-inner shrink-0" style="background-color: ${coin.color}">
+                                    ${coin.icon}
+                                </span>
+                                <div>
+                                    <div class="font-display font-bold text-sm text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">${coin.symbol}</div>
+                                    <div class="text-xs text-slate-500">${coin.name}</div>
+                                </div>
+                            </div>
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-lg tabular-nums ${
+                                isPositive 
+                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20' 
+                                : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20'
+                            }">
+                                ${isPositive ? '+' : ''}${data.change24h.toFixed(2)}%
+                            </span>
+                        </div>
+
+                        <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800/60 space-y-1">
+                            <div class="flex items-baseline justify-between">
+                                <span class="text-[11px] text-slate-500 uppercase tracking-wider">USDT</span>
+                                <span class="font-display font-bold text-base text-slate-900 dark:text-white tabular-nums">$${formatPrice(data.price)}</span>
+                            </div>
+                            <div class="flex items-baseline justify-between">
+                                <span class="text-[11px] text-amber-700/80 dark:text-amber-400/80 uppercase tracking-wider">BCV</span>
+                                <span class="font-display font-semibold text-xs text-amber-800 dark:text-amber-300 tabular-nums">Bs. ${formatBolivares(vesUnitPrice)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Control del Modal de Selección de Monedas
+         */
+        function toggleCoinModal() {
+            const modal = document.getElementById('coinModal');
+            const isHidden = modal.classList.contains('hidden');
+            
+            if (isHidden) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.getElementById('modalSearchInput').value = '';
+                renderModalList();
+                setTimeout(() => document.getElementById('modalSearchInput').focus(), 50);
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function renderModalList() {
+            const list = document.getElementById('modalCoinList');
+            const query = document.getElementById('modalSearchInput').value.trim().toLowerCase();
+
+            const filtered = COINS.filter(c => 
+                c.symbol.toLowerCase().includes(query) || 
+                c.name.toLowerCase().includes(query)
+            );
+
+            list.innerHTML = filtered.map(coin => {
+                const price = state.prices[coin.symbol]?.price || coin.fallbackPrice;
+                const active = coin.symbol === state.selectedSymbol;
+
+                return `
+                    <button 
+                        onclick="selectCoin('${coin.symbol}'); toggleCoinModal();"
+                        class="w-full flex items-center justify-between p-3 rounded-xl transition cursor-pointer ${
+                            active ? 'bg-brand-500/15 border border-brand-500/40' : 'hover:bg-slate-100 dark:hover:bg-dark-800 border border-transparent'
+                        }"
+                    >
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white" style="background-color: ${coin.color}">
+                                ${coin.icon}
+                            </span>
+                            <div class="text-left">
+                                <div class="font-display font-bold text-sm text-slate-900 dark:text-white">${coin.name}</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400">${coin.symbol}</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-display font-semibold text-sm text-slate-900 dark:text-white tabular-nums">$${formatPrice(price)}</div>
+                            <div class="text-[11px] text-amber-700 dark:text-amber-400 tabular-nums">Bs. ${formatBolivares(price * state.bcvRate)}</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // Eventos de entrada bidireccional en los inputs del conversor
+        document.getElementById('fromInput').addEventListener('input', () => {
+            state.lastEdited = 'FROM';
+            recalculate();
+        });
+
+        document.getElementById('toInput').addEventListener('input', () => {
+            state.lastEdited = 'TO';
+            recalculate();
+        });
+
+        // Cerrar modales al hacer clic fuera
+        document.getElementById('coinModal').addEventListener('click', (e) => {
+            if (e.target.id === 'coinModal') toggleCoinModal();
+        });
+        document.getElementById('bcvModal').addEventListener('click', (e) => {
+            if (e.target.id === 'bcvModal') closeBcvModal();
+        });
+
+        // Inicialización al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateBcvBadges();
+            selectCoin('BTC');
+            fetchPrices();
+            fetchBcvRate();
+            // Refresco automático cada 10 segundos
+            setInterval(fetchPrices, 10000);
+            // Refresco de tasa BCV cada 5 minutos
+            setInterval(fetchBcvRate, 300000);
+        });
+    </script>
+</body>
+</html>
